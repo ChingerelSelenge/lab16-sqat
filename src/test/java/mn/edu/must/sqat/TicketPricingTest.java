@@ -6,17 +6,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 /**
- * ЭХЛЭЛИЙН тестүүд — ангиудын ДУНДААС авсан "аюулгүй" утгууд.
- *
- * <p>Эдгээр бүгд ногоон. Гэхдээ Лаб 9, 11-ийн сургамжийг сана:
- * хамралт өндөр, тест ногоон байлаа гээд код зөв гэсэн үг БИШ.
- * Таны ажил: спецификациас ЗААГ утгын тестүүд нэмж зөрүүг илрүүлэх.</p>
+ * ЭХЛЭЛИЙН 8 тест болон EP/BVA-д суурилсан нэмэлт тестүүд.
  */
 class TicketPricingTest {
 
     private final TicketPricing tp = new TicketPricing();
+
+    // Эхлэлийн 8 тест — регрессийн тестүүд
 
     @Test
     @DisplayName("basePrice: багачууд (3 нас) үнэгүй")
@@ -51,20 +51,93 @@ class TicketPricingTest {
     @Test
     @DisplayName("finalPrice: groupSize 0 exception")
     void zeroGroupThrows() {
-        assertThrows(IllegalArgumentException.class, () -> tp.finalPrice(30, false, 0));
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> tp.finalPrice(30, false, 0)
+        );
     }
 
     @Test
-    @DisplayName("finalPrice: амралтын өдөр үнэ нэмэгддэг (СУЛ тест!)")
+    @DisplayName("finalPrice: амралтын өдөр үнэ нэмэгддэг")
     void weekendCostsMore() {
-        // Лаб 11-ийн 'сул assert'-ын жишээ: чиглэлийг л шалгаж байна, ХЭМЖЭЭГ биш.
-        // Спецификаци яг хэд гэж хэлж байгааг тестээр шалгах нь ТАНЫ даалгавар.
-        assertTrue(tp.finalPrice(30, true, 1) > tp.finalPrice(30, false, 1));
+        assertTrue(
+            tp.finalPrice(30, true, 1) > tp.finalPrice(30, false, 1)
+        );
     }
 
     @Test
     @DisplayName("finalPrice: 10 хүний бүлэг, энгийн өдөр 8500")
     void groupDiscountWeekday() {
         assertEquals(8500, tp.finalPrice(30, false, 10));
+    }
+
+    // T1, T14 — Хүчингүй насны зааг
+
+    @ParameterizedTest
+    @CsvSource({
+        "-1",
+        "121"
+    })
+    @DisplayName("basePrice: хүчинтэй бус нас exception үүсгэнэ")
+    void basePriceInvalidAgeThrows(int age) {
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> tp.basePrice(age)
+        );
+    }
+
+    // T2-T13 — Насны ангилал ба зааг утгууд
+
+    @ParameterizedTest
+    @CsvSource({
+        "0, 0",
+        "3, 0",
+        "5, 0",
+        "6, 5000",
+        "12, 5000",
+        "17, 5000",
+        "18, 10000",
+        "30, 10000",
+        "64, 10000",
+        "65, 4000",
+        "70, 4000",
+        "120, 4000"
+    })
+    @DisplayName("basePrice: насны ангилал болон зааг утгууд")
+    void basePriceAtBoundaries(int age, int expectedPrice) {
+        assertEquals(expectedPrice, tp.basePrice(age));
+    }
+
+    // T16-T19 — Бүлгийн хэмжээний зааг
+
+    @ParameterizedTest
+    @CsvSource({
+        "1, 10000",
+        "9, 10000",
+        "10, 8500",
+        "11, 8500"
+    })
+    @DisplayName("finalPrice: бүлгийн хэмжээний зааг ба хөнгөлөлт")
+    void finalPriceAtGroupBoundaries(int groupSize, int expectedPrice) {
+        assertEquals(
+            expectedPrice,
+            tp.finalPrice(30, false, groupSize)
+        );
+    }
+
+    // T20 — Амралтын өдрийн 20 хувийн нэмэгдэл
+
+    @Test
+    @DisplayName("finalPrice: амралтын өдөр 20 хувийн нэмэгдэл")
+    void weekendSurchargeIsTwentyPercent() {
+        assertEquals(12000, tp.finalPrice(30, true, 1));
+    }
+
+    // T21 — Амралтын өдрийн нэмэгдлийн дараах бүлгийн хөнгөлөлт
+
+    @Test
+    @DisplayName("finalPrice: амралтын өдөр 10 хүний бүлэг")
+    void weekendGroupDiscount() {
+        assertEquals(10200, tp.finalPrice(30, true, 10));
     }
 }
